@@ -1,19 +1,30 @@
+set -euo pipefail
+
 PASS="$(cat "$CREDENTIALS_DIRECTORY/admin-password")"
-q() { cqlsh "$CASS_HOST" -u "$1" -p "$2" -e "$3"; }
+# En CQL, una comilla simple dentro de un literal se escribe doblada ('')
+PASS_CQL=${PASS//"'"/"''"}
+
+q() { cqlsh "$CASS_HOST" "$CASS_PORT" -u "$1" -p "$2" -e "$3"; }
 probe="SELECT release_version FROM system.local"
 
-# Esperar a que Cassandra acepte conexiones
+# Esperar a que Cassandra acepte conexiones, con admin o con el usuario por defecto
+connected=""
 for i in $(seq 1 60); do
-  q admin "$PASS" "$probe" >/dev/null 2>&1 && break
-  q cassandra cassandra "$probe" >/dev/null 2>&1 && break
+  if q admin "$PASS" "$probe" >/dev/null 2>&1; then connected=admin; break; fi
+  if q cassandra cassandra "$probe" >/dev/null 2>&1; then connected=cassandra; break; fi
   sleep 5
 done
 
-# Si admin ya funciona, no hay nada que hacer
-if q admin "$PASS" "$probe" >/dev/null 2>&1; then
-  exit 0
+if [ -z "$connected" ]; then
+  echo "Cassandra no responde en $CASS_HOST:$CASS_PORT tras 5 minutos" >&2
+  exit 1
 fi
 
 # Primer arranque: crear admin y desactivar el usuario por defecto
-q cassandra cassandra "CREATE ROLE IF NOT EXISTS admin WITH PASSWORD = '$PASS' AND SUPERUSER = true AND LOGIN = true"
-q admin "$PASS" "ALTER ROLE cassandra WITH SUPERUSER = false AND LOGIN = false"
+if [ "$connected" = cassandra ]; then
+  q cassandra cassandra "CREATE ROLE IF NOT EXISTS admin WITH PASSWORD = '$PASS_CQL' AND SUPERUSER = true AND LOGIN = true"
+  q admin "$PASS" "ALTER ROLE cassandra WITH SUPERUSER = false AND LOGIN = false"
+fi
+
+# Replicar system_auth en tantos nodos como indique CASS_AUTH_RF (idempotente)
+q admin "$PASS" "ALTER KEYSPACE system_auth WITH replication = {'class': 'NetworkTopologyStrategy', '$CASS_DC': $CASS_AUTH_RF}"

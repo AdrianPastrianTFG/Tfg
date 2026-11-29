@@ -7,8 +7,8 @@
 {
   imports =
     [ # Include the results of the hardware scan.
-      	./hardware-configuration.nix
-	./cassandra-auth.nix
+      ./hardware-configuration.nix
+      ./cassandra-auth.nix
     ];
 
   # Use the GRUB 2 boot loader.
@@ -29,7 +29,7 @@
   networking.networkmanager.enable = true;
 
   systemd.tmpfiles.rules = [
-	"d /var/log/cassandra 0755 root root -"
+    "d /var/log/cassandra 0755 root root -"
   ];
 
   # Set your time zone.
@@ -81,17 +81,17 @@
   # Enable touchpad support (enabled default in most desktopManager).
   # services.libinput.enable = true;
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
+  # Define a user account. Don't forget to set a password with 'passwd'.
   users.users."adrianpr" = {
     isNormalUser = true;
     description = "Adrian Pastrian Ramiro";
     extraGroups = [ "networkmanager" "wheel" ];
     initialPassword = "changeme";
     packages = with pkgs; [
-	wget
-	cassandra
-	git
-	fastfetch
+      wget
+      cassandra
+      git
+      fastfetch
     ];
   };
 
@@ -103,18 +103,18 @@
 
   # List packages installed in system profile.
   # You can use https://search.nixos.org/ to find more packages (and options).
- environment.systemPackages = with pkgs; [
-  #   vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-	wget
-	git
-	jdk17
-	fastfetch
-	cassandra
- ];
+  environment.systemPackages = with pkgs; [
+    #   vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
+    wget
+    git
+    jdk17
+    fastfetch
+    cassandra
+  ];
 
-environment.sessionVariables = {
-	CASSANDRA_LOG_DIR = "/var/log/cassandra";
-};
+  environment.sessionVariables = {
+    CASSANDRA_LOG_DIR = "/var/log/cassandra";
+  };
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
@@ -130,26 +130,28 @@ environment.sessionVariables = {
   services.openssh.enable = true;
 
   services.cassandra = {
-	enable = true;
-  	package = pkgs.cassandra_4;
-	
-	clusterName = "Cassandra-Cluster";
-	listenAddress = "192.168.100.1";
-	rpcAddress = "127.0.0.1";
-	seedAddresses = [ "cass1.lan" "cass2.lan" "cass3.lan" ];
+    enable = true;
+    package = pkgs.cassandra_4;
 
-	extraConfig = {
-		num_tokens = 16;
-		endpoint_snitch = "SimpleSnitch";
-	};
+    clusterName = "Cassandra-Cluster";
+    listenAddress = "192.168.100.1";
+    rpcAddress = "127.0.0.1";
+    seedAddresses = [ "cass1.lan" "cass2.lan" "cass3.lan" ];
+
+    extraConfig = {
+      num_tokens = 16;
+      endpoint_snitch = "SimpleSnitch";
+      # Puerto CQL. Lo lee también cassandra-auth.nix para conectarse.
+      native_transport_port = 9042;
+    };
   };
 
   # Open ports in the firewall.
   networking.firewall = {
-	enable = true;
-  	interfaces."enp0s3" = {
-		allowedTCPPorts = [ 7000 7199 9042 ];
-  	};
+    enable = true;
+    interfaces."enp0s3" = {
+      allowedTCPPorts = [ 7000 7199 9042 ];
+    };
   };
 
   # networking.firewall.allowedUDPPorts = [ ... ];
