@@ -2,13 +2,16 @@
 # your system. Help is available in the configuration.nix(5) man page, on
 # https://search.nixos.org/options and in the NixOS manual (`nixos-help`).
 
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
+let
+  # setupVM.sh escribe aquí el nombre de la máquina (no va a git)
+  hostnameFile = ./hostname;
+in
 {
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
-      ./cassandra-auth.nix
     ];
 
   # Use the GRUB 2 boot loader.
@@ -18,7 +21,10 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  networking.hostName = "nixos"; # Define your hostname.
+  networking.hostName =
+    if builtins.pathExists hostnameFile
+    then lib.strings.trim (builtins.readFile hostnameFile)
+    else "nixos";
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
   # Configure network proxy if necessary
@@ -141,8 +147,11 @@
     extraConfig = {
       num_tokens = 16;
       endpoint_snitch = "SimpleSnitch";
-      # Puerto CQL. Lo lee también cassandra-auth.nix para conectarse.
       native_transport_port = 9042;
+
+      # Autenticación y autorización
+      authenticator = "PasswordAuthenticator";
+      authorizer = "CassandraAuthorizer";
     };
   };
 
