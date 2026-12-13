@@ -1,7 +1,6 @@
 { config, pkgs, ... }:
 
 let
-  # --- Ajusta estos valores ---
   cassandraHost = "192.168.1.60";   # IP de la VM con Cassandra
   cassandraDc   = "datacenter1";    # datacenter de Cassandra (nodetool status)
   mqttTopic     = "iot/+/telemetry"; # topics MQTT donde publican los dispositivos
@@ -51,13 +50,11 @@ in
 {
   imports = [ ./hardware-configuration.nix ];
 
-  # --- Arranque (UEFI) ---
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
   networking.hostName = "kafka-vm";
 
-  # --- Acceso ---
   services.openssh.enable = true;
   users.users.admin = {
     isNormalUser = true;
@@ -93,10 +90,9 @@ in
   services.apache-kafka = {
     enable = true;
 
-    # UUID de 22 caracteres. Genera el tuyo con:
     #   nix-shell -p apacheKafka --run "kafka-storage.sh random-uuid"
     clusterId = "REEMPLAZA-CON-TU-ID-22C";
-    formatLogDirs = true;   # formatea el almacenamiento la primera vez
+    formatLogDirs = true; 
 
     settings = {
       "node.id" = 1;
@@ -106,8 +102,7 @@ in
         "PLAINTEXT://localhost:9092"
         "CONTROLLER://localhost:9093"
       ];
-      # Si algún día otros equipos deben conectarse a Kafka: IP real de la VM
-      # aquí, escuchar en :9092 arriba y abrir el puerto 9092 en el firewall.
+
       "advertised.listeners" = [ "PLAINTEXT://localhost:9092" ];
 
       "controller.quorum.voters" = [ "1@localhost:9093" ];
@@ -119,20 +114,15 @@ in
 
       "log.dirs" = [ "/var/lib/apache-kafka" ];
 
-      # Necesario con un solo broker
+      # Un solo broker
       "offsets.topic.replication.factor" = 1;
       "transaction.state.log.replication.factor" = 1;
       "transaction.state.log.min.isr" = 1;
 
-      # Retención de datos en Kafka (7 días); Cassandra guarda el histórico
       "log.retention.hours" = 168;
     };
-
-    # Opcional: limitar memoria del broker
-    # jvmOptions = [ "-Xmx1G" "-Xms1G" ];
   };
 
-  # --- Kafka Connect (standalone): MQTT -> Kafka -> Cassandra ---
   users.groups.kafka-connect = { };
   users.users.kafka-connect = {
     isSystemUser = true;
@@ -141,7 +131,6 @@ in
 
   systemd.tmpfiles.rules = [
     "d ${connectDir}         0755 kafka-connect kafka-connect -"
-    # Aquí se copian a mano los conectores (MQTT y Cassandra), ver instrucciones
     "d ${connectDir}/plugins 0755 root          root          -"
   ];
 
@@ -166,11 +155,9 @@ in
     };
   };
 
-  # --- Firewall ---
-  # 1883: MQTT (dispositivos IoT). Kafka y el REST de Connect solo escuchan en localhost.
   networking.firewall.allowedTCPPorts = [ 22 1883 ];
 
   environment.systemPackages = with pkgs; [ apacheKafka jre_headless mosquitto ];
 
-  system.stateVersion = "25.05";   # pon la versión con la que instalaste
+  system.stateVersion = "25.05";
 }
